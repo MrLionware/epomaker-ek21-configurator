@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/nicegui/tauri-v2-schema/main/capability.json",
+  "identifier": "default",
+  "description": "Default capability for EK21 Configurator",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

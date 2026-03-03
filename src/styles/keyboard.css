@@ -1,0 +1,12 @@
+.keycap {
+  cursor: pointer;
+}
+
+.keycap-label {
+  pointer-events: none;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+}
+
+.encoder-knob {
+  cursor: pointer;
+}

@@ -1,0 +1,121 @@
+name: PR Security
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: build-and-test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev libusb-1.0-0-dev
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Cargo check
+        run: cargo check --manifest-path src-tauri/Cargo.toml
+
+      - name: Cargo test
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+  dependency-scan:
+    name: dependency-scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: npm audit (prod deps only, high/critical)
+        run: |
+          set +e
+          npm audit --omit=dev --audit-level=high 2>&1 | tee npm-audit-summary.txt
+          audit_exit=${PIPESTATUS[0]}
+          set -e
+
+          if [ "${audit_exit}" -ne 0 ]; then
+            echo "::error::npm audit found high/critical vulnerabilities in production dependencies."
+            exit "${audit_exit}"
+          fi
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Run cargo audit
+        run: cargo audit --manifest-path src-tauri/Cargo.toml --json > cargo-audit.json
+
+      - name: Fail on Rust vulnerabilities only
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+
+          with open("cargo-audit.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          vulnerabilities = data.get("vulnerabilities", {})
+          vulnerability_list = vulnerabilities.get("list", []) or vulnerabilities.get("entries", [])
+          found_flag = bool(vulnerabilities.get("found", False))
+          vuln_count = len(vulnerability_list)
+
+          warnings = data.get("warnings", {})
+          warning_count = len(warnings.get("list", []) or warnings.get("entries", []))
+
+          print(f"cargo-audit vulnerabilities: {vuln_count}, warnings: {warning_count}")
+
+          if found_flag or vuln_count > 0:
+              print("::error::RustSec vulnerabilities detected. Blocking.")
+              sys.exit(1)
+
+          print("No RustSec vulnerabilities detected. Non-vulnerability advisories are informational.")
+          PY
+
+      - name: Upload audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-audit-reports
+          path: |
+            cargo-audit.json
+            npm-audit-summary.txt
+          if-no-files-found: error

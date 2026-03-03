@@ -20,7 +20,7 @@ Jobs:
   - `cargo test --manifest-path src-tauri/Cargo.toml`
 - `dependency-scan`
   - `npm audit --omit=dev --audit-level=high`
-  - `cargo audit --json`
+  - `(cd src-tauri && cargo audit --json)`
   - Blocks only on RustSec vulnerabilities.
   - Non-vulnerability advisories are informational.
   - Uploads:
@@ -143,7 +143,7 @@ Run Rust checks:
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo install cargo-audit --locked
-cargo audit --manifest-path src-tauri/Cargo.toml
+(cd src-tauri && cargo audit)
 ```
 
 Generate SBOMs locally:

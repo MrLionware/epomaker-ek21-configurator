@@ -60,7 +60,8 @@ jobs:
         run: cargo install cargo-audit --locked
 
       - name: Run cargo audit
-        run: cargo audit --manifest-path src-tauri/Cargo.toml --json > cargo-audit.json
+        working-directory: src-tauri
+        run: cargo audit --json > ../cargo-audit.json
 
       - name: Fail on Rust vulnerabilities only
         run: |
